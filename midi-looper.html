@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MIDI Loop Laboratory</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0e14;
+            --bg-secondary: #151b23;
+            --bg-tertiary: #1f2937;
+            --accent-primary: #00ff88;
+            --accent-secondary: #00ccff;
+            --accent-warn: #ff6b6b;
+            --text-primary: #e8eaed;
+            --text-secondary: #9ca3af;
+            --border: #2d3748;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            margin-bottom: 3rem;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 1.5rem;
+        }
+
+        h1 {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .panel {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            opacity: 0.5;
+        }
+
+        .panel-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-weight: 700;
+        }
+
+        /* Tempo Display */
+        .tempo-display {
+            display: flex;
+            align-items: baseline;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .tempo-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 4rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+            line-height: 1;
+            min-width: 160px;
+        }
+
+        .tempo-unit {
+            font-size: 1.25rem;
+            color: var(--text-secondary);
+        }
+
+        .status-indicators {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .indicator-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-secondary);
+            transition: all 0.2s ease;
+        }
+
+        .indicator-dot.active {
+            background: var(--accent-primary);
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .indicator-dot.recording {
+            background: var(--accent-warn);
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.2); }
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 1rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: var(--accent-primary);
+            opacity: 0.2;
+            transform: translate(-50%, -50%);
+            transition: width 0.3s ease, height 0.3s ease;
+        }
+
+        .btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn:hover {
+            border-color: var(--accent-primary);
+            transform: translateY(-2px);
+        }
+
+        .btn.active {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+            border-color: var(--accent-primary);
+        }
+
+        .btn.recording {
+            background: var(--accent-warn);
+            border-color: var(--accent-warn);
+            color: var(--bg-primary);
+            animation: pulse-btn 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse-btn {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        /* Metronome Visualizer */
+        .metronome {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .beat {
+            aspect-ratio: 1;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            transition: all 0.1s ease;
+        }
+
+        .beat.active {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 20px var(--accent-primary);
+        }
+
+        .beat.downbeat {
+            border-width: 2px;
+        }
+
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .stat {
+            padding: 1rem;
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--accent-secondary);
+        }
+
+        /* Clips Panel */
+        .clips-container {
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        .clips-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .clips-container::-webkit-scrollbar-track {
+            background: var(--bg-tertiary);
+            border-radius: 3px;
+        }
+
+        .clips-container::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        .clips-container::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-primary);
+        }
+
+        .clip {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .clip:hover {
+            border-color: var(--accent-secondary);
+            transform: translateX(4px);
+        }
+
+        .clip.playing {
+            border-color: var(--accent-primary);
+            background: rgba(0, 255, 136, 0.05);
+        }
+
+        .clip-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .clip-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 0.875rem;
+        }
+
+        .clip-time {
+            font-size: 0.65rem;
+            color: var(--text-secondary);
+        }
+
+        .clip-info {
+            display: flex;
+            gap: 1rem;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .clip-preview {
+            height: 40px;
+            background: var(--bg-primary);
+            border-radius: 4px;
+            margin-top: 0.5rem;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .clip-preview canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .clip-playhead {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: var(--accent-primary);
+            box-shadow: 0 0 6px var(--accent-primary);
+            pointer-events: none;
+            left: 0;
+            display: none;
+        }
+
+        .clip.playing .clip-playhead {
+            display: block;
+        }
+
+        .clip-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+
+        .clip-btn {
+            flex: 1;
+            padding: 0.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .clip-btn:hover {
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.3;
+        }
+
+        /* MIDI Status */
+        .midi-status {
+            padding: 1rem;
+            background: var(--bg-tertiary);
+            border-radius: 6px;
+            margin-bottom: 1.5rem;
+            border-left: 3px solid var(--border);
+        }
+
+        .midi-status.connected {
+            border-left-color: var(--accent-primary);
+        }
+
+        .midi-status.error {
+            border-left-color: var(--accent-warn);
+        }
+
+        /* MIDI Output Selector */
+        .midi-output-selector {
+            margin-top: 0.75rem;
+        }
+
+        .midi-output-selector label {
+            display: block;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+
+        .midi-output-selector select {
+            width: 100%;
+            padding: 0.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+
+        .midi-output-selector select:hover {
+            border-color: var(--accent-primary);
+        }
+
+        .midi-output-selector select:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 2px rgba(0, 255, 136, 0.2);
+        }
+
+        /* Keyboard Shortcuts Help */
+        .shortcuts-hint {
+            margin-top: 0.75rem;
+            padding: 0.5rem;
+            background: var(--bg-secondary);
+            border-radius: 4px;
+            font-size: 0.6rem;
+            color: var(--text-secondary);
+        }
+
+        .shortcuts-hint kbd {
+            display: inline-block;
+            padding: 0.15rem 0.35rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.55rem;
+            margin: 0 0.1rem;
+        }
+
+        /* Confidence meter */
+        .confidence-meter {
+            margin-top: 1rem;
+        }
+
+        .confidence-bar {
+            height: 4px;
+            background: var(--bg-tertiary);
+            border-radius: 2px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-warn), var(--accent-primary));
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .confidence-label {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 0.25rem;
+            font-size: 0.65rem;
+            color: var(--text-secondary);
+        }
+
+        /* Piano Roll */
+        .piano-roll-container {
+            margin-bottom: 2rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .piano-roll-container::before {
+            content: '';
+            display: block;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            opacity: 0.5;
+        }
+
+        .piano-roll-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .piano-roll-title {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+        }
+
+        .piano-roll-info {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--accent-secondary);
+        }
+
+        .piano-roll-wrapper {
+            display: flex;
+            height: 200px;
+        }
+
+        .piano-keys {
+            width: 40px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .piano-key {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 4px;
+            font-size: 0.5rem;
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .piano-key.black-key {
+            background: var(--bg-primary);
+            color: var(--text-secondary);
+        }
+
+        .piano-key.white-key {
+            background: var(--bg-tertiary);
+        }
+
+        .piano-roll-canvas-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #pianoRollCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .playhead {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: var(--accent-warn);
+            box-shadow: 0 0 8px var(--accent-warn);
+            pointer-events: none;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>MIDI Loop Laboratory</h1>
+            <div class="subtitle">Realtime Tempo Detection & Clip Looper</div>
+        </header>
+
+        <!-- Piano Roll Visualization -->
+        <div class="piano-roll-container">
+            <div class="piano-roll-header">
+                <span class="piano-roll-title">Piano Roll</span>
+                <span class="piano-roll-info" id="pianoRollRange">C3 - C5</span>
+            </div>
+            <div class="piano-roll-wrapper">
+                <div class="piano-keys" id="pianoKeys"></div>
+                <div class="piano-roll-canvas-container">
+                    <canvas id="pianoRollCanvas"></canvas>
+                    <div class="playhead" id="playhead" style="left: 0;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <!-- Left Panel: Main Controls -->
+            <div class="panel">
+                <div class="panel-title">Session Control</div>
+                
+                <div class="midi-status" id="midiStatus">
+                    <div style="font-weight: 700; margin-bottom: 0.25rem;">MIDI Status</div>
+                    <div id="midiStatusText" style="font-size: 0.75rem;">Initializing...</div>
+                    <div class="midi-output-selector">
+                        <label for="midiOutputSelect">Output Device</label>
+                        <select id="midiOutputSelect">
+                            <option value="">None (no sound)</option>
+                        </select>
+                    </div>
+                    <div class="shortcuts-hint">
+                        <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F1-F4</kbd> Save last 1-4 bars as clip
+                    </div>
+                </div>
+
+                <div class="tempo-display">
+                    <div class="tempo-value" id="tempoDisplay">---</div>
+                    <div class="tempo-unit">BPM</div>
+                </div>
+
+                <div class="confidence-meter">
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" id="confidenceFill"></div>
+                    </div>
+                    <div class="confidence-label">
+                        <span>Confidence</span>
+                        <span id="confidenceValue">0%</span>
+                    </div>
+                </div>
+
+                <div class="status-indicators">
+                    <div class="indicator">
+                        <div class="indicator-dot" id="listeningDot"></div>
+                        <span id="statusText">READY</span>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-dot" id="loopingDot"></div>
+                        <span>LOOPING</span>
+                    </div>
+                    <div class="indicator">
+                        <div class="indicator-dot" id="clickDot"></div>
+                        <span>CLICK</span>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn" id="tapTempoBtn">Tap Tempo</button>
+                    <button class="btn" id="clickBtn">Toggle Click</button>
+                    <button class="btn" id="resetBtn">Reset</button>
+                </div>
+
+                <div class="metronome" id="metronome">
+                    <div class="beat downbeat"></div>
+                    <div class="beat"></div>
+                    <div class="beat"></div>
+                    <div class="beat"></div>
+                </div>
+
+                <div class="stats">
+                    <div class="stat">
+                        <div class="stat-label">Bars Recorded</div>
+                        <div class="stat-value" id="barsRecorded">0</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Notes Played</div>
+                        <div class="stat-value" id="notesPlayed">0</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Current Beat</div>
+                        <div class="stat-value" id="currentBeat">-</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Time Signature</div>
+                        <div class="stat-value" id="timeSignature">4/4</div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Panel: Clips -->
+            <div class="panel">
+                <div class="panel-title">Saved Clips (<span id="clipCount">0</span>)</div>
+                <div class="clips-container" id="clipsContainer">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">♪</div>
+                        <div>Start playing to capture clips</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========================================
+        // MIDI Looper Engine
+        // ========================================
+
+        class MIDILooper {
+            constructor() {
+                // MIDI setup
+                this.midiAccess = null;
+                this.activeNotes = new Map();
+                
+                // Tempo detection
+                this.noteOnsets = [];
+                this.iois = []; // Inter-onset intervals
+                this.estimatedTempo = null;
+                this.tempoConfidence = 0;
+                this.tapTimes = [];
+                
+                // Recording state
+                this.isRecording = false;
+                this.isLooping = false;
+                this.recordedNotes = [];
+                this.recordingStartTime = null;
+                this.loopLength = null; // in milliseconds
+                this.loopStartTime = null;
+                
+                // Playback
+                this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                this.clickEnabled = false;
+                this.currentBeat = 0;
+                this.beatsPerBar = 4;
+                
+                // Clips storage
+                this.clips = [];
+                this.nextClipId = 1;
+                this.playingClips = new Set();
+                this.clipPlaybackState = new Map(); // Store playback state per clip
+
+                // Timing
+                this.schedulerInterval = null;
+                this.lookahead = 25.0; // ms
+                this.scheduleAheadTime = 0.1; // seconds
+                this.nextNoteTime = 0.0;
+
+                // Piano Roll
+                this.pianoRollCanvas = null;
+                this.pianoRollCtx = null;
+                this.pianoRollMinNote = 48; // C3
+                this.pianoRollMaxNote = 72; // C5
+                this.pianoRollTimeWindow = 8000; // 8 seconds visible
+                this.activeNoteStarts = new Map(); // Track when notes started for duration
+
+                // MIDI Output
+                this.selectedOutput = null;
+
+                this.init();
+            }
+
+            async init() {
+                try {
+                    this.midiAccess = await navigator.requestMIDIAccess();
+                    this.setupMIDI();
+                    this.populateMIDIOutputs();
+                    this.setupOutputSelector();
+                    this.updateMIDIStatus(true, 'Connected - Start playing!');
+                    this.startScheduler();
+                    this.initPianoRoll();
+                    this.setupKeyboardShortcuts();
+                } catch (error) {
+                    console.error('MIDI Access Error:', error);
+                    this.updateMIDIStatus(false, 'MIDI not available. Check permissions.');
+                    this.initPianoRoll(); // Still init piano roll for visual
+                    this.setupKeyboardShortcuts();
+                }
+            }
+
+            populateMIDIOutputs() {
+                const select = document.getElementById('midiOutputSelect');
+                select.innerHTML = '<option value="">None (no sound)</option>';
+
+                for (let output of this.midiAccess.outputs.values()) {
+                    const option = document.createElement('option');
+                    option.value = output.id;
+                    option.textContent = output.name;
+                    select.appendChild(option);
+                }
+
+                // Listen for device changes
+                this.midiAccess.onstatechange = () => {
+                    this.populateMIDIOutputs();
+                    this.setupMIDI(); // Re-setup inputs too
+                };
+            }
+
+            setupOutputSelector() {
+                const select = document.getElementById('midiOutputSelect');
+                select.addEventListener('change', (e) => {
+                    const outputId = e.target.value;
+                    if (outputId) {
+                        this.selectedOutput = this.midiAccess.outputs.get(outputId);
+                    } else {
+                        this.selectedOutput = null;
+                    }
+                });
+            }
+
+            sendToOutput(data) {
+                if (this.selectedOutput) {
+                    this.selectedOutput.send(data);
+                }
+            }
+
+            setupKeyboardShortcuts() {
+                document.addEventListener('keydown', (e) => {
+                    // Ctrl+Shift+F1-F4: Save last 1-4 bars
+                    if (e.ctrlKey && e.shiftKey && e.key >= 'F1' && e.key <= 'F4') {
+                        e.preventDefault();
+                        const bars = parseInt(e.key.substring(1)); // Extract number from F1, F2, etc.
+                        this.saveLastBars(bars);
+                    }
+                });
+            }
+
+            saveLastBars(bars) {
+                if (!this.estimatedTempo) {
+                    console.warn('Cannot save clip: no tempo detected');
+                    this.showNotification('No tempo detected yet', 'warn');
+                    return;
+                }
+
+                if (this.recordedNotes.length === 0) {
+                    console.warn('Cannot save clip: no notes recorded');
+                    this.showNotification('No notes recorded yet', 'warn');
+                    return;
+                }
+
+                const beatDuration = 60000 / this.estimatedTempo;
+                const barDuration = beatDuration * this.beatsPerBar;
+                const clipDuration = barDuration * bars;
+
+                // Get current recording time
+                const now = performance.now();
+                const totalRecordingTime = now - this.recordingStartTime;
+
+                if (totalRecordingTime < clipDuration) {
+                    this.showNotification(`Not enough recorded (need ${bars} bars)`, 'warn');
+                    return;
+                }
+
+                // Calculate the start time for the last N bars
+                const clipStartOffset = totalRecordingTime - clipDuration;
+
+                // Filter and adjust notes to fit within the clip window
+                const clipNotes = [];
+                for (const event of this.recordedNotes) {
+                    if (event.time >= clipStartOffset && event.time < totalRecordingTime) {
+                        clipNotes.push({
+                            ...event,
+                            time: event.time - clipStartOffset // Normalize to start at 0
+                        });
+                    }
+                }
+
+                if (clipNotes.filter(n => n.type === 'noteOn').length === 0) {
+                    this.showNotification('No notes in the last ' + bars + ' bars', 'warn');
+                    return;
+                }
+
+                // Save the clip
+                this.saveClip({
+                    notes: clipNotes,
+                    tempo: this.estimatedTempo,
+                    bars: bars,
+                    duration: clipDuration
+                });
+
+                this.showNotification(`Saved ${bars} bar clip!`, 'success');
+            }
+
+            showNotification(message, type = 'info') {
+                // Create notification element
+                const notification = document.createElement('div');
+                notification.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    padding: 1rem 1.5rem;
+                    background: ${type === 'warn' ? '#ff6b6b' : type === 'success' ? '#00ff88' : '#00ccff'};
+                    color: #0a0e14;
+                    font-family: 'Space Mono', monospace;
+                    font-size: 0.875rem;
+                    font-weight: 700;
+                    border-radius: 6px;
+                    z-index: 1000;
+                    animation: slideIn 0.3s ease;
+                    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+                `;
+                notification.textContent = message;
+
+                // Add animation keyframes if not already added
+                if (!document.getElementById('notificationStyles')) {
+                    const style = document.createElement('style');
+                    style.id = 'notificationStyles';
+                    style.textContent = `
+                        @keyframes slideIn {
+                            from { transform: translateX(100%); opacity: 0; }
+                            to { transform: translateX(0); opacity: 1; }
+                        }
+                        @keyframes slideOut {
+                            from { transform: translateX(0); opacity: 1; }
+                            to { transform: translateX(100%); opacity: 0; }
+                        }
+                    `;
+                    document.head.appendChild(style);
+                }
+
+                document.body.appendChild(notification);
+
+                // Remove after delay
+                setTimeout(() => {
+                    notification.style.animation = 'slideOut 0.3s ease';
+                    setTimeout(() => notification.remove(), 300);
+                }, 2000);
+            }
+
+            initPianoRoll() {
+                this.pianoRollCanvas = document.getElementById('pianoRollCanvas');
+                this.pianoRollCtx = this.pianoRollCanvas.getContext('2d');
+
+                // Set up canvas resolution
+                const container = this.pianoRollCanvas.parentElement;
+                const resizeCanvas = () => {
+                    const rect = container.getBoundingClientRect();
+                    this.pianoRollCanvas.width = rect.width * window.devicePixelRatio;
+                    this.pianoRollCanvas.height = rect.height * window.devicePixelRatio;
+                    this.pianoRollCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+                };
+                resizeCanvas();
+                window.addEventListener('resize', resizeCanvas);
+
+                // Draw piano keys
+                this.drawPianoKeys();
+
+                // Start render loop
+                this.renderPianoRollLoop();
+            }
+
+            drawPianoKeys() {
+                const keysContainer = document.getElementById('pianoKeys');
+                keysContainer.innerHTML = '';
+
+                const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+                const blackKeys = [1, 3, 6, 8, 10]; // Indices of black keys
+
+                // Draw from high to low (top to bottom)
+                for (let note = this.pianoRollMaxNote - 1; note >= this.pianoRollMinNote; note--) {
+                    const noteIndex = note % 12;
+                    const octave = Math.floor(note / 12) - 1;
+                    const isBlack = blackKeys.includes(noteIndex);
+
+                    const keyDiv = document.createElement('div');
+                    keyDiv.className = `piano-key ${isBlack ? 'black-key' : 'white-key'}`;
+
+                    // Only show note names for C notes
+                    if (noteIndex === 0) {
+                        keyDiv.textContent = `C${octave}`;
+                    }
+
+                    keysContainer.appendChild(keyDiv);
+                }
+
+                // Update range display
+                const minOctave = Math.floor(this.pianoRollMinNote / 12) - 1;
+                const maxOctave = Math.floor((this.pianoRollMaxNote - 1) / 12) - 1;
+                document.getElementById('pianoRollRange').textContent = `C${minOctave} - C${maxOctave + 1}`;
+            }
+
+            renderPianoRollLoop() {
+                this.renderPianoRoll();
+                requestAnimationFrame(() => this.renderPianoRollLoop());
+            }
+
+            renderPianoRoll() {
+                const canvas = this.pianoRollCanvas;
+                const ctx = this.pianoRollCtx;
+                const width = canvas.width / window.devicePixelRatio;
+                const height = canvas.height / window.devicePixelRatio;
+
+                // Clear canvas
+                ctx.fillStyle = '#1f2937';
+                ctx.fillRect(0, 0, width, height);
+
+                const noteRange = this.pianoRollMaxNote - this.pianoRollMinNote;
+                const noteHeight = height / noteRange;
+                const now = performance.now();
+
+                // Draw grid lines (horizontal for each note)
+                const blackKeys = [1, 3, 6, 8, 10];
+                for (let i = 0; i < noteRange; i++) {
+                    const note = this.pianoRollMaxNote - 1 - i;
+                    const noteIndex = note % 12;
+                    const isBlack = blackKeys.includes(noteIndex);
+                    const y = i * noteHeight;
+
+                    // Alternate row colors
+                    if (isBlack) {
+                        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                        ctx.fillRect(0, y, width, noteHeight);
+                    }
+
+                    // Draw subtle grid line
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(width, y);
+                    ctx.stroke();
+                }
+
+                // Draw vertical grid lines (beats)
+                if (this.estimatedTempo) {
+                    const beatDuration = 60000 / this.estimatedTempo;
+                    const pixelsPerMs = width / this.pianoRollTimeWindow;
+
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+                    for (let t = 0; t < this.pianoRollTimeWindow; t += beatDuration) {
+                        const x = (t / this.pianoRollTimeWindow) * width;
+                        ctx.beginPath();
+                        ctx.moveTo(x, 0);
+                        ctx.lineTo(x, height);
+                        ctx.stroke();
+                    }
+                }
+
+                // Draw recorded notes
+                if (this.isRecording && this.recordingStartTime) {
+                    const recordingDuration = now - this.recordingStartTime;
+                    const visibleStart = Math.max(0, recordingDuration - this.pianoRollTimeWindow);
+
+                    // Build note rectangles from recorded notes
+                    const noteRects = new Map();
+
+                    for (const event of this.recordedNotes) {
+                        if (event.type === 'noteOn') {
+                            noteRects.set(event.note + '_' + event.time, {
+                                note: event.note,
+                                startTime: event.time,
+                                endTime: null,
+                                velocity: event.velocity
+                            });
+                        } else if (event.type === 'noteOff') {
+                            // Find matching noteOn
+                            for (const [key, rect] of noteRects) {
+                                if (rect.note === event.note && rect.endTime === null) {
+                                    rect.endTime = event.time;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    // Draw each note
+                    for (const [key, rect] of noteRects) {
+                        if (rect.note < this.pianoRollMinNote || rect.note >= this.pianoRollMaxNote) continue;
+
+                        const endTime = rect.endTime || recordingDuration;
+                        if (endTime < visibleStart) continue;
+                        if (rect.startTime > recordingDuration) continue;
+
+                        const startX = Math.max(0, ((rect.startTime - visibleStart) / this.pianoRollTimeWindow) * width);
+                        const endX = Math.min(width, ((endTime - visibleStart) / this.pianoRollTimeWindow) * width);
+                        const noteY = (this.pianoRollMaxNote - 1 - rect.note) * noteHeight;
+
+                        // Draw note rectangle
+                        const noteWidth = Math.max(4, endX - startX);
+                        const alpha = 0.6 + (rect.velocity / 127) * 0.4;
+
+                        // Active notes glow
+                        if (rect.endTime === null) {
+                            ctx.shadowColor = '#00ff88';
+                            ctx.shadowBlur = 8;
+                        }
+
+                        ctx.fillStyle = rect.endTime === null ? '#00ff88' : `rgba(0, 204, 255, ${alpha})`;
+                        ctx.fillRect(startX, noteY + 1, noteWidth, noteHeight - 2);
+
+                        ctx.shadowBlur = 0;
+
+                        // Border
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                        ctx.strokeRect(startX, noteY + 1, noteWidth, noteHeight - 2);
+                    }
+
+                    // Update playhead position
+                    const playhead = document.getElementById('playhead');
+                    const playheadX = width - 2;
+                    playhead.style.left = `${playheadX}px`;
+                } else {
+                    // Hide playhead when not recording
+                    document.getElementById('playhead').style.left = '0px';
+                }
+            }
+
+            updatePianoRollRange() {
+                // Auto-adjust range based on recorded notes
+                if (this.recordedNotes.length === 0) return;
+
+                const notes = this.recordedNotes
+                    .filter(n => n.type === 'noteOn')
+                    .map(n => n.note);
+
+                if (notes.length === 0) return;
+
+                const minPlayed = Math.min(...notes);
+                const maxPlayed = Math.max(...notes);
+
+                // Add padding and round to octaves
+                const newMin = Math.max(21, Math.floor((minPlayed - 6) / 12) * 12);
+                const newMax = Math.min(108, Math.ceil((maxPlayed + 6) / 12) * 12);
+
+                if (newMin !== this.pianoRollMinNote || newMax !== this.pianoRollMaxNote) {
+                    this.pianoRollMinNote = newMin;
+                    this.pianoRollMaxNote = newMax;
+                    this.drawPianoKeys();
+                }
+            }
+
+            setupMIDI() {
+                for (let input of this.midiAccess.inputs.values()) {
+                    input.onmidimessage = (message) => this.handleMIDIMessage(message);
+                }
+            }
+
+            handleMIDIMessage(message) {
+                const [command, note, velocity] = message.data;
+                const timestamp = performance.now();
+
+                // Forward to selected output for monitoring
+                this.sendToOutput(message.data);
+
+                // Note On (144-159) with velocity > 0
+                if (command >= 144 && command <= 159 && velocity > 0) {
+                    this.handleNoteOn(note, velocity, timestamp);
+                }
+                // Note Off (128-143) or Note On with velocity 0
+                else if ((command >= 128 && command <= 143) || (command >= 144 && command <= 159 && velocity === 0)) {
+                    this.handleNoteOff(note, timestamp);
+                }
+            }
+
+            handleNoteOn(note, velocity, timestamp) {
+                // Track note onset for tempo detection
+                this.noteOnsets.push(timestamp);
+                
+                // Calculate IOI (inter-onset interval)
+                if (this.noteOnsets.length > 1) {
+                    const ioi = timestamp - this.noteOnsets[this.noteOnsets.length - 2];
+                    this.iois.push(ioi);
+                    this.analyzeTempo();
+                }
+                
+                // Start recording if not already
+                if (!this.isRecording && !this.isLooping) {
+                    this.startRecording(timestamp);
+                }
+                
+                // Record the note
+                if (this.isRecording) {
+                    const timeOffset = timestamp - this.recordingStartTime;
+                    this.recordedNotes.push({
+                        type: 'noteOn',
+                        note: note,
+                        velocity: velocity,
+                        time: timeOffset
+                    });
+                }
+                
+                this.activeNotes.set(note, { velocity, timestamp });
+                this.updateStats();
+                this.updatePianoRollRange();
+            }
+
+            handleNoteOff(note, timestamp) {
+                if (this.isRecording && this.activeNotes.has(note)) {
+                    const timeOffset = timestamp - this.recordingStartTime;
+                    this.recordedNotes.push({
+                        type: 'noteOff',
+                        note: note,
+                        time: timeOffset
+                    });
+                }
+                
+                this.activeNotes.delete(note);
+            }
+
+            startRecording(timestamp) {
+                this.isRecording = true;
+                this.recordingStartTime = timestamp;
+                this.recordedNotes = [];
+                this.updateUI();
+            }
+
+            analyzeTempo() {
+                // Simple tempo detection via IOI clustering
+                if (this.iois.length < 4) return;
+                
+                // Take recent IOIs (last 16)
+                const recentIOIs = this.iois.slice(-16);
+                
+                // Find median IOI
+                const sorted = [...recentIOIs].sort((a, b) => a - b);
+                const median = sorted[Math.floor(sorted.length / 2)];
+                
+                // Estimate beat duration (could be median or median/2 for faster notes)
+                let beatDuration = median;
+                
+                // Check if we're playing faster subdivisions
+                const smallIOIs = recentIOIs.filter(ioi => ioi < median * 0.6);
+                if (smallIOIs.length > recentIOIs.length * 0.5) {
+                    // Likely playing eighth notes or sixteenths
+                    beatDuration = median * 2;
+                }
+                
+                // Convert to BPM
+                const bpm = 60000 / beatDuration;
+                
+                // Sanity check (40-240 BPM)
+                if (bpm >= 40 && bpm <= 240) {
+                    this.estimatedTempo = Math.round(bpm);
+                    
+                    // Calculate confidence based on IOI consistency
+                    const stdDev = this.calculateStdDev(recentIOIs);
+                    const cv = stdDev / median; // coefficient of variation
+                    this.tempoConfidence = Math.max(0, Math.min(100, (1 - cv) * 100));
+                    
+                    // If confidence is high enough, commit to looping
+                    if (this.tempoConfidence > 60 && this.isRecording && !this.isLooping) {
+                        this.checkForLoopCommit();
+                    }
+                }
+                
+                this.updateUI();
+            }
+
+            calculateStdDev(values) {
+                const avg = values.reduce((a, b) => a + b, 0) / values.length;
+                const squareDiffs = values.map(value => Math.pow(value - avg, 2));
+                const avgSquareDiff = squareDiffs.reduce((a, b) => a + b, 0) / squareDiffs.length;
+                return Math.sqrt(avgSquareDiff);
+            }
+
+            checkForLoopCommit() {
+                if (!this.estimatedTempo) return;
+                
+                const beatDuration = 60000 / this.estimatedTempo;
+                const barDuration = beatDuration * this.beatsPerBar;
+                const currentRecordingTime = performance.now() - this.recordingStartTime;
+                
+                // Check if we've recorded a musically sensible length (2, 4, or 8 bars)
+                const barsRecorded = currentRecordingTime / barDuration;
+                
+                if (barsRecorded >= 1.8 && barsRecorded < 2.5) {
+                    this.commitLoop(2);
+                } else if (barsRecorded >= 3.8 && barsRecorded < 4.5) {
+                    this.commitLoop(4);
+                } else if (barsRecorded >= 7.8 && barsRecorded < 8.5) {
+                    this.commitLoop(8);
+                }
+            }
+
+            commitLoop(bars) {
+                if (!this.estimatedTempo) return;
+                
+                const beatDuration = 60000 / this.estimatedTempo;
+                this.loopLength = beatDuration * this.beatsPerBar * bars;
+                
+                // Trim recorded notes to loop length
+                const trimmedNotes = this.recordedNotes.filter(note => note.time < this.loopLength);
+                
+                // Save as clip
+                this.saveClip({
+                    notes: trimmedNotes,
+                    tempo: this.estimatedTempo,
+                    bars: bars,
+                    duration: this.loopLength
+                });
+                
+                // Start looping
+                this.isRecording = false;
+                this.isLooping = true;
+                this.loopStartTime = this.audioContext.currentTime;
+                this.nextNoteTime = this.audioContext.currentTime;
+                
+                this.updateUI();
+            }
+
+            saveClip(clipData) {
+                const clip = {
+                    id: this.nextClipId++,
+                    name: `Clip ${this.nextClipId - 1}`,
+                    notes: clipData.notes,
+                    tempo: clipData.tempo,
+                    bars: clipData.bars,
+                    duration: clipData.duration,
+                    timestamp: new Date().toLocaleTimeString(),
+                    noteCount: clipData.notes.filter(n => n.type === 'noteOn').length
+                };
+                
+                this.clips.unshift(clip);
+                this.renderClips();
+            }
+
+            tapTempo() {
+                const now = performance.now();
+                this.tapTimes.push(now);
+                
+                // Keep only last 8 taps
+                if (this.tapTimes.length > 8) {
+                    this.tapTimes.shift();
+                }
+                
+                if (this.tapTimes.length >= 2) {
+                    // Calculate average interval
+                    const intervals = [];
+                    for (let i = 1; i < this.tapTimes.length; i++) {
+                        intervals.push(this.tapTimes[i] - this.tapTimes[i - 1]);
+                    }
+                    const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+                    const bpm = 60000 / avgInterval;
+                    
+                    if (bpm >= 40 && bpm <= 240) {
+                        this.estimatedTempo = Math.round(bpm);
+                        this.tempoConfidence = 100;
+                        this.updateUI();
+                    }
+                }
+                
+                // Reset after 2 seconds of no taps
+                clearTimeout(this.tapTimeout);
+                this.tapTimeout = setTimeout(() => {
+                    this.tapTimes = [];
+                }, 2000);
+            }
+
+            toggleClick() {
+                this.clickEnabled = !this.clickEnabled;
+                this.updateUI();
+            }
+
+            reset() {
+                this.isRecording = false;
+                this.isLooping = false;
+                this.recordedNotes = [];
+                this.noteOnsets = [];
+                this.iois = [];
+                this.estimatedTempo = null;
+                this.tempoConfidence = 0;
+                this.loopLength = null;
+                this.currentBeat = 0;
+
+                // Reset piano roll range
+                this.pianoRollMinNote = 48;
+                this.pianoRollMaxNote = 72;
+                this.drawPianoKeys();
+
+                this.updateUI();
+            }
+
+            // Scheduler for metronome and playback
+            startScheduler() {
+                this.schedulerInterval = setInterval(() => this.scheduler(), this.lookahead);
+            }
+
+            scheduler() {
+                if (!this.estimatedTempo) return;
+                
+                const beatDuration = 60.0 / this.estimatedTempo;
+                
+                while (this.nextNoteTime < this.audioContext.currentTime + this.scheduleAheadTime) {
+                    if (this.clickEnabled) {
+                        this.scheduleClick(this.nextNoteTime);
+                    }
+                    
+                    this.currentBeat = (this.currentBeat + 1) % this.beatsPerBar;
+                    this.nextNoteTime += beatDuration;
+                }
+            }
+
+            scheduleClick(time) {
+                const osc = this.audioContext.createOscillator();
+                const gain = this.audioContext.createGain();
+                
+                osc.connect(gain);
+                gain.connect(this.audioContext.destination);
+                
+                // Downbeat vs other beats
+                if (this.currentBeat === 0) {
+                    osc.frequency.value = 1200;
+                    gain.gain.value = 0.3;
+                } else {
+                    osc.frequency.value = 800;
+                    gain.gain.value = 0.15;
+                }
+                
+                osc.start(time);
+                osc.stop(time + 0.05);
+                
+                // Update visual beat indicator
+                setTimeout(() => {
+                    this.updateBeatVisual();
+                }, (time - this.audioContext.currentTime) * 1000);
+            }
+
+            updateBeatVisual() {
+                const beats = document.querySelectorAll('.beat');
+                beats.forEach((beat, i) => {
+                    beat.classList.toggle('active', i === this.currentBeat);
+                });
+                document.getElementById('currentBeat').textContent = `${this.currentBeat + 1}/${this.beatsPerBar}`;
+            }
+
+            playClip(clipId) {
+                const clip = this.clips.find(c => c.id === clipId);
+                if (!clip) return;
+
+                if (!this.selectedOutput) {
+                    this.showNotification('Select a MIDI output first', 'warn');
+                    return;
+                }
+
+                // Mark as playing
+                this.playingClips.add(clipId);
+
+                // Initialize playback state
+                const state = {
+                    startTime: performance.now(),
+                    timeouts: [],
+                    animationFrame: null,
+                    loopCount: 0
+                };
+                this.clipPlaybackState.set(clipId, state);
+
+                // Schedule the first loop
+                this.scheduleClipLoop(clipId);
+
+                // Start playhead animation
+                this.animateClipPlayhead(clipId);
+
+                this.renderClips();
+            }
+
+            scheduleClipLoop(clipId) {
+                const clip = this.clips.find(c => c.id === clipId);
+                const state = this.clipPlaybackState.get(clipId);
+                if (!clip || !state || !this.playingClips.has(clipId)) return;
+
+                // Clear any existing timeouts
+                state.timeouts.forEach(t => clearTimeout(t));
+                state.timeouts = [];
+
+                // Calculate loop offset
+                const loopStartTime = performance.now();
+                state.loopStartTime = loopStartTime;
+
+                // Schedule all MIDI events for this loop
+                for (const event of clip.notes) {
+                    const timeout = setTimeout(() => {
+                        if (!this.playingClips.has(clipId)) return;
+                        if (event.type === 'noteOn') {
+                            this.selectedOutput.send([0x90, event.note, event.velocity]);
+                        } else if (event.type === 'noteOff') {
+                            this.selectedOutput.send([0x80, event.note, 0]);
+                        }
+                    }, event.time);
+                    state.timeouts.push(timeout);
+                }
+
+                // Schedule next loop
+                const loopTimeout = setTimeout(() => {
+                    if (!this.playingClips.has(clipId)) return;
+
+                    // Send all notes off at loop boundary
+                    for (let note = 0; note < 128; note++) {
+                        this.selectedOutput.send([0x80, note, 0]);
+                    }
+
+                    state.loopCount++;
+                    this.scheduleClipLoop(clipId);
+                }, clip.duration);
+                state.timeouts.push(loopTimeout);
+            }
+
+            animateClipPlayhead(clipId) {
+                const state = this.clipPlaybackState.get(clipId);
+                const clip = this.clips.find(c => c.id === clipId);
+                if (!state || !clip || !this.playingClips.has(clipId)) return;
+
+                const playhead = document.getElementById(`clipPlayhead-${clipId}`);
+                const previewContainer = playhead?.parentElement;
+
+                if (playhead && previewContainer) {
+                    const elapsed = performance.now() - state.loopStartTime;
+                    const progress = (elapsed % clip.duration) / clip.duration;
+                    const containerWidth = previewContainer.offsetWidth;
+                    playhead.style.left = `${progress * containerWidth}px`;
+                }
+
+                state.animationFrame = requestAnimationFrame(() => this.animateClipPlayhead(clipId));
+            }
+
+            stopClip(clipId) {
+                const state = this.clipPlaybackState.get(clipId);
+
+                // Clear all scheduled timeouts
+                if (state) {
+                    state.timeouts.forEach(t => clearTimeout(t));
+                    if (state.animationFrame) {
+                        cancelAnimationFrame(state.animationFrame);
+                    }
+                    this.clipPlaybackState.delete(clipId);
+                }
+
+                this.playingClips.delete(clipId);
+
+                // Send all notes off
+                if (this.selectedOutput) {
+                    for (let note = 0; note < 128; note++) {
+                        this.selectedOutput.send([0x80, note, 0]);
+                    }
+                }
+
+                this.renderClips();
+            }
+
+            deleteClip(clipId) {
+                this.clips = this.clips.filter(c => c.id !== clipId);
+                this.renderClips();
+            }
+
+            // UI Updates
+            updateUI() {
+                // Tempo
+                document.getElementById('tempoDisplay').textContent = 
+                    this.estimatedTempo ? this.estimatedTempo : '---';
+                
+                // Confidence
+                document.getElementById('confidenceFill').style.width = `${this.tempoConfidence}%`;
+                document.getElementById('confidenceValue').textContent = `${Math.round(this.tempoConfidence)}%`;
+                
+                // Status
+                const listeningDot = document.getElementById('listeningDot');
+                const statusText = document.getElementById('statusText');
+                
+                if (this.isLooping) {
+                    listeningDot.className = 'indicator-dot recording';
+                    statusText.textContent = 'LOOPING';
+                } else if (this.isRecording) {
+                    listeningDot.className = 'indicator-dot active';
+                    statusText.textContent = 'RECORDING';
+                } else {
+                    listeningDot.className = 'indicator-dot';
+                    statusText.textContent = 'READY';
+                }
+                
+                document.getElementById('loopingDot').classList.toggle('active', this.isLooping);
+                document.getElementById('clickDot').classList.toggle('active', this.clickEnabled);
+                
+                // Bars recorded
+                if (this.estimatedTempo && this.isRecording) {
+                    const beatDuration = 60000 / this.estimatedTempo;
+                    const barDuration = beatDuration * this.beatsPerBar;
+                    const currentTime = performance.now() - this.recordingStartTime;
+                    const bars = Math.floor(currentTime / barDuration);
+                    document.getElementById('barsRecorded').textContent = bars;
+                } else if (this.isLooping) {
+                    document.getElementById('barsRecorded').textContent = 
+                        this.clips[0] ? this.clips[0].bars : 0;
+                }
+            }
+
+            updateStats() {
+                document.getElementById('notesPlayed').textContent = this.noteOnsets.length;
+            }
+
+            updateMIDIStatus(connected, message) {
+                const statusEl = document.getElementById('midiStatus');
+                const textEl = document.getElementById('midiStatusText');
+                
+                if (connected) {
+                    statusEl.classList.add('connected');
+                    statusEl.classList.remove('error');
+                } else {
+                    statusEl.classList.add('error');
+                    statusEl.classList.remove('connected');
+                }
+                
+                textEl.textContent = message;
+            }
+
+            renderClips() {
+                const container = document.getElementById('clipsContainer');
+                document.getElementById('clipCount').textContent = this.clips.length;
+
+                if (this.clips.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">♪</div>
+                            <div>Start playing to capture clips</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = this.clips.map(clip => `
+                    <div class="clip ${this.playingClips.has(clip.id) ? 'playing' : ''}" data-clip-id="${clip.id}">
+                        <div class="clip-header">
+                            <div class="clip-name">${clip.name}</div>
+                            <div class="clip-time">${clip.timestamp}</div>
+                        </div>
+                        <div class="clip-info">
+                            <span>${clip.tempo} BPM</span>
+                            <span>${clip.bars} bars</span>
+                            <span>${clip.noteCount} notes</span>
+                        </div>
+                        <div class="clip-preview">
+                            <canvas id="clipPreview-${clip.id}"></canvas>
+                            <div class="clip-playhead" id="clipPlayhead-${clip.id}"></div>
+                        </div>
+                        <div class="clip-actions">
+                            ${this.playingClips.has(clip.id)
+                                ? `<button class="clip-btn" onclick="looper.stopClip(${clip.id})" style="border-color: var(--accent-warn); color: var(--accent-warn);">■ Stop</button>`
+                                : `<button class="clip-btn" onclick="looper.playClip(${clip.id})">▶ Play</button>`
+                            }
+                            <button class="clip-btn" onclick="looper.deleteClip(${clip.id})">✕ Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+
+                // Draw previews after DOM update
+                requestAnimationFrame(() => this.drawClipPreviews());
+            }
+
+            drawClipPreviews() {
+                for (const clip of this.clips) {
+                    const canvas = document.getElementById(`clipPreview-${clip.id}`);
+                    if (!canvas) continue;
+
+                    const container = canvas.parentElement;
+                    const rect = container.getBoundingClientRect();
+                    canvas.width = rect.width * window.devicePixelRatio;
+                    canvas.height = rect.height * window.devicePixelRatio;
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+                    const width = rect.width;
+                    const height = rect.height;
+
+                    // Clear
+                    ctx.fillStyle = '#0a0e14';
+                    ctx.fillRect(0, 0, width, height);
+
+                    // Find note range in this clip
+                    const noteOns = clip.notes.filter(n => n.type === 'noteOn');
+                    if (noteOns.length === 0) continue;
+
+                    const notes = noteOns.map(n => n.note);
+                    const minNote = Math.min(...notes);
+                    const maxNote = Math.max(...notes);
+                    const noteRange = Math.max(12, maxNote - minNote + 1); // At least one octave
+                    const noteHeight = height / noteRange;
+
+                    // Build note rectangles
+                    const noteRects = new Map();
+                    for (const event of clip.notes) {
+                        if (event.type === 'noteOn') {
+                            noteRects.set(event.note + '_' + event.time, {
+                                note: event.note,
+                                startTime: event.time,
+                                endTime: null,
+                                velocity: event.velocity
+                            });
+                        } else if (event.type === 'noteOff') {
+                            for (const [key, r] of noteRects) {
+                                if (r.note === event.note && r.endTime === null) {
+                                    r.endTime = event.time;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    // Draw each note
+                    for (const [key, r] of noteRects) {
+                        const endTime = r.endTime || clip.duration;
+                        const startX = (r.startTime / clip.duration) * width;
+                        const endX = (endTime / clip.duration) * width;
+                        const noteY = (maxNote - r.note) * noteHeight + (height - noteRange * noteHeight) / 2;
+
+                        const noteWidth = Math.max(2, endX - startX);
+                        const alpha = 0.5 + (r.velocity / 127) * 0.5;
+
+                        ctx.fillStyle = `rgba(0, 204, 255, ${alpha})`;
+                        ctx.fillRect(startX, noteY, noteWidth, Math.max(2, noteHeight - 1));
+                    }
+
+                    // Draw beat lines
+                    const beatDuration = 60000 / clip.tempo;
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+                    for (let t = 0; t < clip.duration; t += beatDuration) {
+                        const x = (t / clip.duration) * width;
+                        ctx.beginPath();
+                        ctx.moveTo(x, 0);
+                        ctx.lineTo(x, height);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        // Initialize
+        const looper = new MIDILooper();
+
+        // Button handlers
+        document.getElementById('tapTempoBtn').addEventListener('click', () => looper.tapTempo());
+        document.getElementById('clickBtn').addEventListener('click', () => looper.toggleClick());
+        document.getElementById('resetBtn').addEventListener('click', () => looper.reset());
+
+        // Keep UI updating
+        setInterval(() => looper.updateUI(), 100);
+    </script>
+</body>
+</html>
